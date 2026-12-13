@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- オリジナルのアイコン：種族値レーダーの六角形（公式マークは使わない：要件 8章） -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4fd1ff"/>
+      <stop offset="0.5" stop-color="#8b7bff"/>
+      <stop offset="1" stop-color="#ff3d6e"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#0d0a1f"/>
+  <polygon points="32,8 52.8,20 52.8,44 32,56 11.2,44 11.2,20" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2.5"/>
+  <polygon points="32,4 46,24 50,42 32,48 18,40 16,22" fill="url(#g)" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>
