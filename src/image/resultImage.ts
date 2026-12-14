@@ -34,6 +34,8 @@ const RADAR = { x: 330, y: 350, r: 160 };
 const MAX_OVERFLOW = 1.4;
 const RIGHT_X = 660;
 const RIGHT_W = 500;
+const TRAIT_LABEL = "強さの源";
+const TRAIT_EMPTY = "まだ眠っている伸びしろ";
 
 /** 本文フォント */
 export const body = (size: number, weight = 700) => `${weight} ${size}px ${BODY_FONT}`;
@@ -287,7 +289,7 @@ function drawRadar(ctx: CanvasRenderingContext2D, stats: Stats, compare: Stats |
   });
 }
 
-async function drawInfo(ctx: CanvasRenderingContext2D, r: DiagnosisResult, playerName?: string) {
+async function drawInfo(ctx: CanvasRenderingContext2D, r: DiagnosisResult, traits: string[], playerName?: string) {
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
 
@@ -348,10 +350,12 @@ async function drawInfo(ctx: CanvasRenderingContext2D, r: DiagnosisResult, playe
   fitFont(ctx, r.description, RIGHT_W, 32, (s) => body(s, 900));
   ctx.fillText(r.description, RIGHT_X, 344);
 
+  drawTraits(ctx, traits, 368);
+
   // 一番近いポケモン
   const best = r.matches[0];
   if (!best) return;
-  const box = { x: RIGHT_X, y: 384, w: RIGHT_W - 6, h: 180 };
+  const box = { x: RIGHT_X, y: 426, w: RIGHT_W - 6, h: 180 };
   block(ctx, box.x, box.y, box.w, box.h, 16, C.surface, 7);
 
   const sprite = best.pokemon.sprite ? await loadImage(best.pokemon.sprite) : null;
@@ -371,6 +375,29 @@ async function drawInfo(ctx: CanvasRenderingContext2D, r: DiagnosisResult, playe
   outlinedText(ctx, `一致度 ${Math.round(best.score * 100)}%`, textX, box.y + 152, C.yellow, 7);
 }
 
+/** 強さの源（画面と同じ黄色いチップ）。なければ「まだ眠っている伸びしろ」 */
+function drawTraits(ctx: CanvasRenderingContext2D, traits: string[], top: number) {
+  const h = 40;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.fillStyle = C.muted;
+  ctx.font = body(20, 900);
+  ctx.fillText(TRAIT_LABEL, RIGHT_X, top + h / 2);
+  let x = RIGHT_X + ctx.measureText(TRAIT_LABEL).width + 14;
+  const chips = traits.length > 0 ? traits : [TRAIT_EMPTY];
+  for (const t of chips) {
+    ctx.font = display(22);
+    const w = ctx.measureText(t).width + 32;
+    if (x + w > RIGHT_X + RIGHT_W) break; // 入りきらない分は描かない
+    block(ctx, x, top, w, h, h / 2, traits.length > 0 ? C.yellow : C.surface, 4);
+    ctx.font = display(22);
+    ctx.fillStyle = traits.length > 0 ? C.ink : C.text;
+    ctx.fillText(t, x + 16, top + h / 2 + 1);
+    x += w + 12;
+  }
+  ctx.textBaseline = "alphabetic";
+}
+
 function drawFooter(ctx: CanvasRenderingContext2D) {
   ctx.textAlign = "right";
   ctx.textBaseline = "alphabetic";
@@ -380,7 +407,7 @@ function drawFooter(ctx: CanvasRenderingContext2D) {
 }
 
 /** 結果画像を描いて PNG にする */
-export async function renderResultImage(r: DiagnosisResult, playerName?: string): Promise<Blob> {
+export async function renderResultImage(r: DiagnosisResult, traits: string[], playerName?: string): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = IMAGE_WIDTH;
   canvas.height = IMAGE_HEIGHT;
@@ -398,11 +425,14 @@ export async function renderResultImage(r: DiagnosisResult, playerName?: string)
     r.description,
     best?.pokemon.name ?? "",
     playerName ?? "",
+    TRAIT_LABEL,
+    TRAIT_EMPTY,
+    ...traits,
   ]);
 
   drawBackground(ctx, r);
   drawRadar(ctx, r.stats, best?.pokemon.stats ?? null);
-  await drawInfo(ctx, r, playerName);
+  await drawInfo(ctx, r, traits, playerName);
   drawFooter(ctx);
 
   return new Promise((resolve, reject) =>

@@ -53,7 +53,7 @@ export function Result({ questions, answers, speedLevel, playerName, shareUrl, s
   const revealed = useDelay(1600, !shared);
   const total = useCountUp(revealed ? result.total : 0, 1400, 700);
   const bursts = burstCount(result);
-  const traits = strengthTraits(questions, answers);
+  const traits = useMemo(() => strengthTraits(questions, answers), [questions, answers]);
   const high = result.rank.min >= 600;
 
   if (!revealed) return <Analyzing />;
@@ -166,7 +166,7 @@ export function Result({ questions, answers, speedLevel, playerName, shareUrl, s
 
       <AuthorCard />
 
-      {imageOpen && <ImageSaver result={result} playerName={playerName} onClose={() => setImageOpen(false)} />}
+      {imageOpen && <ImageSaver result={result} traits={traits} playerName={playerName} onClose={() => setImageOpen(false)} />}
     </section>
   );
 }
