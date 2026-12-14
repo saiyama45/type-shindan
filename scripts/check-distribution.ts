@@ -6,7 +6,7 @@
  *
  * 30問×5段階は 5^30 通りあり全部は回せないので、5段階のどれも同じ確率で選ばれる前提で
  * ランダムに回答パターンを作って集計する（乱数の種は固定なので毎回同じ結果になる）。
- * 合計種族値（ランク）の分布だけは全パターンを正確に計算して出す。
+ * 合計種族値（ランク）の分布だけは、いろいろな答え方の人が混ざった集団（CONFIG.answerStyles）で正確に計算して出す。
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -60,7 +60,7 @@ console.log("種族値加点の合計:", STAT_KEYS.map((k) => `${k}${statWeight.
 
 // ---------- ランク（全パターンで正確に） ----------
 
-console.log(`\n=== ランク（全 5^${questions.length} パターンを正確に計算、回答スピードのボーナスは除く）===`);
+console.log(`\n=== ランク（いろいろな答え方の人の集団で正確に計算、回答スピードのボーナスは除く）===`);
 const rankExact = new Map<string, number>();
 let below = 0;
 for (const [t, p] of [...rawTotalDistribution(questions)].sort((a, b) => a[0] - b[0])) {

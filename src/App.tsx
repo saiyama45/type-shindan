@@ -18,7 +18,7 @@ type Screen =
   | { name: "result"; result: SharedResult; shared: boolean };
 
 const NOTICES = {
-  outdated: "このリンクは質問が新しくなる前の結果のため表示できません。ぜひ最新版で診断してみてください！",
+  outdated: "このリンクは診断が新しくなる前の結果のため表示できません。ぜひ最新版で診断してみてください！",
   invalid: "リンクが途中で切れているようです。結果を表示できませんでした。",
 } as const;
 

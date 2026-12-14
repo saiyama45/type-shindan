@@ -163,13 +163,17 @@ group("種族値の計算", () => {
     for (const x of rows) for (const y of rows) if (x.raw < y.raw) assert.ok(x.total <= y.total, `${x.raw}->${x.total} / ${y.raw}->${y.total}`);
   });
 
-  test("合計の分布：全パターンを数え上げた結果と一致し、割合の合計は 1", () => {
+  test("合計の分布：答え方の集団で全パターンを数え上げた結果と一致し、割合の合計は 1", () => {
     const dist = rawTotalDistribution(mini);
     const brute = new Map<number, number>();
-    const all = [...allAnswers(mini)];
-    for (const a of all) {
+    for (const a of allAnswers(mini)) {
       const t = 240 + a.reduce((sum, v, i) => sum + sumOf(effectOf(mini[i], v).stats), 0);
-      brute.set(t, (brute.get(t) ?? 0) + 1 / all.length);
+      // この回答パターンが出る確率 = 各答え方の割合 × その答え方で各回答を選ぶ確率の積
+      const prob = CONFIG.answerStyles.reduce(
+        (sum, st) => sum + st.share * a.reduce((pr, v) => pr * st.p[v as keyof typeof st.p], 1),
+        0,
+      );
+      brute.set(t, (brute.get(t) ?? 0) + prob);
     }
     assert.equal(dist.size, brute.size);
     for (const [t, p] of brute) assert.ok(Math.abs(dist.get(t)! - p) < 1e-12);
@@ -177,6 +181,31 @@ group("種族値の計算", () => {
     assert.equal(Math.min(...dist.keys()), min);
     assert.equal(Math.max(...dist.keys()), max);
     assert.ok(Math.abs([...rawTotalDistribution(questions).values()].reduce((a, b) => a + b, 0) - 1) < 1e-9);
+  });
+
+  test("答え方の集団の割合と、各答え方の確率はそれぞれ合計 1", () => {
+    assert.ok(Math.abs(CONFIG.answerStyles.reduce((t, st) => t + st.share, 0) - 1) < 1e-9);
+    for (const st of CONFIG.answerStyles) {
+      assert.ok(Math.abs(Object.values(st.p).reduce((t, x) => t + x, 0) - 1) < 1e-9, st.name);
+    }
+  });
+
+  test("ランクの割合：集団の中で伝説級は 3% ほど、エース級以上は半分ちょっと", () => {
+    // 合計種族値の割合は totalCurve の折れ線そのもの（スピードのボーナス前）
+    const share = (from: number, to: number) => {
+      let below = 0;
+      let sum = 0;
+      for (const [t, p] of [...rawTotalDistribution(questions)].sort((x, y) => x[0] - y[0])) {
+        const total = Math.round(totalFromPercentile(below + p / 2));
+        if (total >= from && total < to) sum += p;
+        below += p;
+      }
+      return sum;
+    };
+    const legend = share(680, Infinity);
+    assert.ok(legend > 0.02 && legend < 0.045, `伝説級 ${legend}`);
+    const aceOrAbove = share(500, Infinity);
+    assert.ok(aceOrAbove > 0.5 && aceOrAbove < 0.6, `エース級以上 ${aceOrAbove}`);
   });
 
   test("下から何割か → 合計：端と区切りの値", () => {

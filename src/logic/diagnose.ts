@@ -33,15 +33,27 @@ export const CONFIG = {
   totalMin: 300,
   totalMax: 720,
   /**
-   * 合計種族値の出方：[全回答パターンの下から何割, 合計] を折れ線でつなぐ。
-   * 既定は 進化前 10% / 中堅 20% / エース級 30% / 600族 25% / 伝説級 15%（ドパガキ向けに上振れ多め）
+   * 合計の基準にする「いろいろな人の答え方」。各質問の加点は そう思う側・思わない側でほぼ同じなので、
+   * 合計は実質「どれだけ強く答えたか」で決まる。5択を均等に選ぶ人だけを基準にすると、
+   * 少しはっきり答えるだけで上位に入ってしまうため、答え方の違う人が混ざった集団を基準にする。
+   * share：集団の中の割合 / p：その人が各回答（+2, +1, 0, -1, -2）を選ぶ確率
+   */
+  answerStyles: [
+    { name: "控えめ", share: 0.15, p: { 2: 0.05, 1: 0.3, 0: 0.3, [-1]: 0.3, [-2]: 0.05 } },
+    { name: "ふつう", share: 0.35, p: { 2: 0.15, 1: 0.25, 0: 0.2, [-1]: 0.25, [-2]: 0.15 } },
+    { name: "はっきり", share: 0.35, p: { 2: 0.25, 1: 0.2, 0: 0.1, [-1]: 0.2, [-2]: 0.25 } },
+    { name: "極端", share: 0.15, p: { 2: 0.4, 1: 0.05, 0: 0.1, [-1]: 0.05, [-2]: 0.4 } },
+  ] as readonly { name: string; share: number; p: Readonly<Record<AnswerValue, number>> }[],
+  /**
+   * 合計種族値の出方：[answerStyles の集団の中で下から何割, 合計] を折れ線でつなぐ。
+   * 進化前 15% / 中堅 30% / エース級 35% / 600族 17% / 伝説級 3%（伝説級は自慢したくなる珍しさに）
    */
   totalCurve: [
     [0, 300],
-    [0.1, 400],
-    [0.3, 500],
-    [0.6, 600],
-    [0.85, 680],
+    [0.15, 400],
+    [0.45, 500],
+    [0.8, 600],
+    [0.97, 680],
     [1, 720],
   ] as readonly (readonly [number, number])[],
   /** 配分の尖らせ具合（1 = 加点の比のまま。大きいほど得意な項目が突出する） */
@@ -124,30 +136,46 @@ export function rawTotalRange(questions: readonly Question[]): { min: number; ma
 const distributionCache = new WeakMap<readonly Question[], Map<number, number>>();
 
 /**
- * 全回答パターン（5段階のどれも同じ確率で選ばれる）での「スケーリング前の合計」の分布。
- * 加点は整数なので、質問ごとに畳み込めば 5^30 通りを数え上げなくても正確に出せる。
+ * 「スケーリング前の合計」の分布。CONFIG.answerStyles の集団で、答え方ごとに分布を出して割合で混ぜる。
  * 戻り値は 合計 → 割合（全部足すと 1）。
  */
 export function rawTotalDistribution(questions: readonly Question[]): Map<number, number> {
   const cached = distributionCache.get(questions);
   if (cached) return cached;
+  const mixed = new Map<number, number>();
+  for (const style of CONFIG.answerStyles) {
+    for (const [t, p] of rawTotalDistributionFor(questions, style.p)) {
+      mixed.set(t, (mixed.get(t) ?? 0) + p * style.share);
+    }
+  }
+  distributionCache.set(questions, mixed);
+  return mixed;
+}
+
+/**
+ * 各回答を p の確率で選ぶ人の「スケーリング前の合計」の分布。
+ * 加点は整数なので、質問ごとに畳み込めば 5^30 通りを数え上げなくても正確に出せる。
+ * 戻り値は 合計 → 割合（全部足すと 1）。
+ */
+export function rawTotalDistributionFor(
+  questions: readonly Question[],
+  p: Readonly<Record<AnswerValue, number>>,
+): Map<number, number> {
   let dist = new Map<number, number>([[CONFIG.baseStat * STAT_KEYS.length, 1]]);
   for (const q of questions) {
     const next = new Map<number, number>();
-    const p = 1 / ANSWER_VALUES.length;
     for (const [total, prob] of dist) {
       for (const v of ANSWER_VALUES) {
         const t = total + sumStats(effectOf(q, v).stats);
-        next.set(t, (next.get(t) ?? 0) + prob * p);
+        next.set(t, (next.get(t) ?? 0) + prob * p[v as AnswerValue]);
       }
     }
     dist = next;
   }
-  distributionCache.set(questions, dist);
   return dist;
 }
 
-/** 全回答パターンの中で、この合計が下から何割の位置か（0〜1）。同点は真ん中を取る */
+/** いろいろな人の中で、この合計が下から何割の位置か（0〜1）。同点は真ん中を取る */
 export function rawTotalPercentile(questions: readonly Question[], rawTotal: number): number {
   let below = 0;
   let equal = 0;

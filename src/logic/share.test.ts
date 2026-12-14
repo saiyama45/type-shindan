@@ -16,11 +16,42 @@ test("URL：保存して復元すると同じ回答・段階に戻る", () => {
   }
 });
 
-test("URL：回答は画面の並び（0=とてもそう思う）の1桁ずつ", () => {
-  const params = new URLSearchParams(encodeResult({ answers: SAMPLE, speedLevel: 3 }));
-  assert.equal(params.get("v"), String(QUESTION_SET_VERSION));
-  assert.equal(params.get("a"), "012340123401234012340123401234");
-  assert.equal(params.get("s"), "3");
+test("URL：短い形は r=バージョン1文字＋13文字の英数字だけ", () => {
+  for (const answers of [SAMPLE, questions.map(() => 2), questions.map(() => -2)]) {
+    for (const speedLevel of [0, 4]) {
+      const query = encodeResult({ answers, speedLevel });
+      assert.match(query, new RegExp(`^r=${QUESTION_SET_VERSION}[0-9a-zA-Z]{13}$`));
+    }
+  }
+});
+
+test("URL：公開直後の長い形（?v=1&a=…&s=…）は計算が変わったので outdated", () => {
+  assert.deepEqual(decodeResult("?v=1&a=012340123401234012340123401234&s=3", questions), { status: "outdated" });
+});
+
+test("URL：長い形も今のバージョンなら読める", () => {
+  const r = decodeResult(
+    `?v=${QUESTION_SET_VERSION}&a=012340123401234012340123401234&s=3&n=${encodeURIComponent("たけし")}`,
+    questions,
+  );
+  assert.deepEqual(r, { status: "ok", result: { answers: SAMPLE, speedLevel: 3, name: "たけし" } });
+  // 短い形に直すと同じ結果になる
+  if (r.status === "ok") assert.deepEqual(decodeResult("?" + encodeResult(r.result), questions), r);
+});
+
+test("URL：短い形の別バージョンは outdated、壊れたものは invalid", () => {
+  const code = encodeResult({ answers: SAMPLE, speedLevel: 2 }).slice(3); // "r=1" の後ろ
+  assert.deepEqual(decodeResult(`?r=${QUESTION_SET_VERSION + 1}${code}`, questions), { status: "outdated" });
+  for (const r of [
+    "",
+    `x${code}`, // バージョンが数字でない
+    `${QUESTION_SET_VERSION}${code.slice(1)}`, // 1文字足りない
+    `${QUESTION_SET_VERSION}${code}0`, // 1文字多い
+    `${QUESTION_SET_VERSION}${code.slice(1)}-`, // 使わない文字
+    `${QUESTION_SET_VERSION}ZZZZZZZZZZZZZ`, // 31桁に収まらない大きさ
+  ]) {
+    assert.deepEqual(decodeResult(`?r=${encodeURIComponent(r)}`, questions), { status: "invalid" }, r);
+  }
 });
 
 test("URL：パラメータがなければ none", () => {
@@ -80,11 +111,11 @@ test("シェア文：タイプ・ランク・合計・近いポケモンが入�
   assert.ok(!shareText(diagnose(questions, SAMPLE, [], {})).includes("一番近い"));
 });
 
-test("シェアURL：本文・URL・ハッシュタグがエンコードされる", () => {
-  const u = new URL(shareIntentUrl("あ&い\nう", "https://example.com/?v=1&a=0"));
-  assert.equal(u.searchParams.get("text"), "あ&い\nう");
-  assert.equal(u.searchParams.get("url"), "https://example.com/?v=1&a=0");
-  assert.equal(u.searchParams.get("hashtags"), "タイプ種族値診断");
+test("シェアURL：本文・ハッシュタグ・URL を1つの本文にまとめ、先頭に空行を入れない", () => {
+  const u = new URL(shareIntentUrl("あ&い\nう", "https://example.com/?r=1abc&n=x"));
+  assert.equal(u.searchParams.get("text"), "あ&い\nう\n#タイプ種族値診断\nhttps://example.com/?r=1abc&n=x");
+  assert.equal(u.searchParams.get("url"), null);
+  assert.equal(u.searchParams.get("hashtags"), null);
 });
 
 test("名前：URL に入れて復元できる（日本語・記号もそのまま）", () => {
