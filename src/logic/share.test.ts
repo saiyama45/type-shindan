@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import questionsJson from "../data/questions.json" with { type: "json" };
 import type { Question } from "./constants.ts";
 import { diagnose } from "./diagnose.ts";
-import { QUESTION_SET_VERSION, decodeResult, encodeResult, shareIntentUrl, shareText } from "./share.ts";
+import { NAME_MAX, QUESTION_SET_VERSION, decodeResult, encodeResult, normalizeName, shareIntentUrl, shareText } from "./share.ts";
 
 const questions = questionsJson as Question[];
 const SAMPLE = questions.map((_, i) => [2, 1, 0, -1, -2][i % 5]);
@@ -72,6 +72,10 @@ test("シェア文：タイプ・ランク・合計・近いポケモンが入�
   assert.ok(text.includes(`合計種族値${r.total}`));
   assert.ok(text.includes("一番近いのはテストモン（一致度"));
 
+  // 名前があれば「◯◯が」
+  assert.match(shareText(r, "たけし"), /^たけしがポケモンなら【/);
+  assert.match(shareText(r, "   "), /^私がポケモンなら【/);
+
   // 近いポケモンが読み込めていなくてもシェアできる
   assert.ok(!shareText(diagnose(questions, SAMPLE, [], {})).includes("一番近い"));
 });
@@ -81,4 +85,36 @@ test("シェアURL：本文・URL・ハッシュタグがエンコードされ�
   assert.equal(u.searchParams.get("text"), "あ&い\nう");
   assert.equal(u.searchParams.get("url"), "https://example.com/?v=1&a=0");
   assert.equal(u.searchParams.get("hashtags"), "タイプ種族値診断");
+});
+
+test("名前：URL に入れて復元できる（日本語・記号もそのまま）", () => {
+  for (const name of ["たけし", "ピカ&チュウ", "A B", "🔥炎の男🔥"]) {
+    const r = decodeResult("?" + encodeResult({ answers: SAMPLE, speedLevel: 2, name }), questions);
+    assert.equal(r.status, "ok");
+    if (r.status === "ok") assert.equal(r.result.name, name);
+  }
+});
+
+test("名前：なし・空白だけなら URL に入れない", () => {
+  for (const name of [undefined, "", "   "]) {
+    const query = encodeResult({ answers: SAMPLE, speedLevel: 2, name });
+    assert.equal(new URLSearchParams(query).has("n"), false);
+    const r = decodeResult("?" + query, questions);
+    if (r.status === "ok") assert.equal("name" in r.result, false);
+  }
+});
+
+test("名前：制御文字を消し、空白をまとめ、上限の文字数で切る", () => {
+  assert.equal(normalizeName("  た\nけ\u0000し  "), "たけし");
+  assert.equal(normalizeName("a   b"), "a b");
+  assert.equal(normalizeName("\u202Eabc"), "abc"); // 文字の向きを反転させる制御文字
+  assert.equal([...normalizeName("あ".repeat(30))!].length, NAME_MAX);
+  assert.equal(normalizeName("🔥".repeat(20)), "🔥".repeat(NAME_MAX)); // 絵文字も1文字
+});
+
+test("名前：URL を書き換えて長い名前を入れても上限で切られる", () => {
+  const a = "0".repeat(questions.length);
+  const r = decodeResult(`?v=${QUESTION_SET_VERSION}&a=${a}&s=2&n=${encodeURIComponent("x".repeat(500))}`, questions);
+  assert.equal(r.status, "ok");
+  if (r.status === "ok") assert.equal(r.result.name, "x".repeat(NAME_MAX));
 });

@@ -6,17 +6,19 @@ const FILE_NAME = "type-shindan-result.png";
 
 type State = { status: "loading" } | { status: "ready"; blob: Blob; url: string } | { status: "error"; message: string };
 
+type Props = { result: DiagnosisResult; playerName?: string; onClose: () => void };
+
 /**
  * 結果画像のプレビューと保存。
  * スマホでは download 属性が効かないことがあるので、共有シート（写真に保存できる）と長押し保存も案内する。
  */
-export function ImageSaver({ result, onClose }: { result: DiagnosisResult; onClose: () => void }) {
+export function ImageSaver({ result, playerName, onClose }: Props) {
   const [state, setState] = useState<State>({ status: "loading" });
 
   useEffect(() => {
     let url: string | null = null;
     let alive = true;
-    renderResultImage(result)
+    renderResultImage(result, playerName)
       .then((blob) => {
         if (!alive) return;
         url = URL.createObjectURL(blob);
@@ -27,7 +29,7 @@ export function ImageSaver({ result, onClose }: { result: DiagnosisResult; onClo
       alive = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [result]);
+  }, [result, playerName]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();

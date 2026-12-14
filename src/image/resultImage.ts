@@ -287,13 +287,26 @@ function drawRadar(ctx: CanvasRenderingContext2D, stats: Stats, compare: Stats |
   });
 }
 
-async function drawInfo(ctx: CanvasRenderingContext2D, r: DiagnosisResult) {
+async function drawInfo(ctx: CanvasRenderingContext2D, r: DiagnosisResult, playerName?: string) {
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
 
-  ctx.fillStyle = C.muted;
-  ctx.font = body(26, 700);
-  ctx.fillText("あなたがポケモンなら…", RIGHT_X, 72);
+  // 名前があればポケモンの名前のように大きく出す
+  const suffix = "がポケモンなら…";
+  if (playerName) {
+    ctx.font = body(24, 700);
+    const suffixW = ctx.measureText(suffix).width;
+    fitFont(ctx, playerName, RIGHT_W - suffixW - 16, 42, display);
+    outlinedText(ctx, playerName, RIGHT_X, 74, "#fff", 8);
+    const nameW = ctx.measureText(playerName).width;
+    ctx.fillStyle = C.muted;
+    ctx.font = body(24, 700);
+    ctx.fillText(suffix, RIGHT_X + nameW + 10, 74);
+  } else {
+    ctx.fillStyle = C.muted;
+    ctx.font = body(26, 700);
+    ctx.fillText(`あなた${suffix}`, RIGHT_X, 72);
+  }
 
   // タイプ（公式アイコンは使わず色付き文字バッジ：要件 8章）
   let x = RIGHT_X;
@@ -367,7 +380,7 @@ function drawFooter(ctx: CanvasRenderingContext2D) {
 }
 
 /** 結果画像を描いて PNG にする */
-export async function renderResultImage(r: DiagnosisResult): Promise<Blob> {
+export async function renderResultImage(r: DiagnosisResult, playerName?: string): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = IMAGE_WIDTH;
   canvas.height = IMAGE_HEIGHT;
@@ -383,11 +396,12 @@ export async function renderResultImage(r: DiagnosisResult): Promise<Blob> {
     r.rank.name,
     r.description,
     best?.pokemon.name ?? "",
+    playerName ?? "",
   ]);
 
   drawBackground(ctx, r);
   drawRadar(ctx, r.stats, best?.pokemon.stats ?? null);
-  await drawInfo(ctx, r);
+  await drawInfo(ctx, r, playerName);
   drawFooter(ctx);
 
   return new Promise((resolve, reject) =>

@@ -202,12 +202,52 @@ body {
 
 .top-lead {
   color: var(--muted);
-  margin: 0 0 36px;
+  margin: 0 0 24px;
   font-weight: 700;
 }
 
 .top-lead strong {
   color: var(--yellow);
+}
+
+/* 名前の入力欄 */
+.name-field {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 24px;
+  text-align: left;
+}
+
+.name-label {
+  font-size: 0.85rem;
+  font-weight: 900;
+}
+
+.name-label small {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.name-input {
+  width: 100%;
+  padding: 12px 14px;
+  font: inherit;
+  font-size: 1.1rem; /* 16px 以上にして iPhone で勝手にズームされないように */
+  font-weight: 900;
+  color: var(--text);
+  background: var(--surface);
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 var(--ink);
+  outline: none;
+}
+
+.name-input::placeholder {
+  color: #5c5c78;
+}
+
+.name-input:focus {
+  border-color: var(--yellow);
 }
 
 .top-start {
@@ -498,6 +538,17 @@ body {
   margin: 0;
 }
 
+/* 名前はポケモンの名前のように大きく */
+.result-player {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.6rem;
+  color: #fff;
+  margin-right: 4px;
+  -webkit-text-stroke: 5px var(--ink);
+  paint-order: stroke fill;
+}
+
 .result-types {
   display: flex;
   justify-content: center;
@@ -710,6 +761,8 @@ body {
 /* レーダーチャート */
 .radar {
   margin: 0;
+  /* 上下の項目が限界突破すると文字が枠の外まで出るので、その分の余白 */
+  padding-top: 14px;
 }
 
 .radar svg {
@@ -831,7 +884,7 @@ body {
   font-size: 0.8rem;
   font-weight: 700;
   color: var(--muted);
-  margin-top: 4px;
+  margin-top: 20px;
 }
 
 .legend-item {

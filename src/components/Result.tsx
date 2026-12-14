@@ -14,6 +14,8 @@ type Props = {
   questions: readonly Question[];
   answers: number[];
   speedLevel: number;
+  /** 名前（任意）。結果には影響せず表示だけ */
+  playerName?: string;
   /** この結果を開くための URL（シェア用） */
   shareUrl: string;
   /** シェアされたリンクから開いた（自分の結果ではない） */
@@ -21,7 +23,9 @@ type Props = {
   onRetry: () => void;
 };
 
-export function Result({ questions, answers, speedLevel, shareUrl, shared, onRetry }: Props) {
+export function Result({ questions, answers, speedLevel, playerName, shareUrl, shared, onRetry }: Props) {
+  // 名前があれば「◯◯」、なければ「あなた」（シェアされた結果は「この人」）
+  const who = playerName ?? (shared ? "この人" : "あなた");
   const [imageOpen, setImageOpen] = useState(false);
   const [pokemon, setPokemon] = useState<Pokemon[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +67,9 @@ export function Result({ questions, answers, speedLevel, shareUrl, shared, onRet
           </button>
         </div>
       )}
-      <p className="result-heading">{shared ? "この人がポケモンなら…" : "あなたがポケモンなら…"}</p>
+      <p className="result-heading">
+        {playerName ? <strong className="result-player">{playerName}</strong> : who}がポケモンなら…
+      </p>
 
       <div className="result-types">
         {result.types.map((t, i) => (
@@ -90,9 +96,9 @@ export function Result({ questions, answers, speedLevel, shareUrl, shared, onRet
       </div>
 
       <div className="card reveal-up" style={{ animationDelay: "0.9s" }}>
-        <h3 className="card-title">{shared ? "この人の種族値" : "あなたの種族値"}</h3>
+        <h3 className="card-title">{who}の種族値</h3>
         <RadarChart
-          mine={{ stats: result.stats, label: shared ? "この人" : "あなた" }}
+          mine={{ stats: result.stats, label: who }}
           compare={best && { stats: best.pokemon.stats, label: best.pokemon.name }}
         />
       </div>
@@ -123,7 +129,7 @@ export function Result({ questions, answers, speedLevel, shareUrl, shared, onRet
           <>
             <a
               className="btn btn-large btn-x"
-              href={shareIntentUrl(shareText(result), shareUrl)}
+              href={shareIntentUrl(shareText(result, playerName), shareUrl)}
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -139,7 +145,7 @@ export function Result({ questions, answers, speedLevel, shareUrl, shared, onRet
         </button>
       </div>
 
-      {imageOpen && <ImageSaver result={result} onClose={() => setImageOpen(false)} />}
+      {imageOpen && <ImageSaver result={result} playerName={playerName} onClose={() => setImageOpen(false)} />}
     </section>
   );
 }
