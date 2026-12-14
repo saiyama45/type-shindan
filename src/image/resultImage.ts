@@ -7,7 +7,7 @@
  */
 import { RADAR_FRAME_MAX, STAT_LABELS, TYPE_INFO, type StatKey, type Stats } from "../logic/constants.ts";
 import type { DiagnosisResult } from "../logic/diagnose.ts";
-import { SITE_NAME } from "../site.ts";
+import { AUTHOR, SITE_NAME } from "../site.ts";
 
 export const IMAGE_WIDTH = 1200;
 export const IMAGE_HEIGHT = 675;
@@ -376,7 +376,7 @@ function drawFooter(ctx: CanvasRenderingContext2D) {
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = C.muted;
   ctx.font = body(20, 700);
-  ctx.fillText(`${SITE_NAME}　｜　非公式ファンサイト`, IMAGE_WIDTH - 40, IMAGE_HEIGHT - 30);
+  ctx.fillText(`${SITE_NAME}　｜　@${AUTHOR.xHandle}　｜　非公式ファンサイト`, IMAGE_WIDTH - 40, IMAGE_HEIGHT - 30);
 }
 
 /** 結果画像を描いて PNG にする */
@@ -391,6 +391,7 @@ export async function renderResultImage(r: DiagnosisResult, playerName?: string)
   await loadFonts([
     "あなたがポケモンなら…限界突破！合計一番近いポケモン一致度非公式ファンサイト｜",
     SITE_NAME,
+    `@${AUTHOR.xHandle}`,
     ...Object.values(STAT_LABELS),
     ...r.types.map((t) => TYPE_INFO[t].ja),
     r.rank.name,

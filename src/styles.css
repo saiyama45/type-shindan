@@ -1061,6 +1061,51 @@ body {
   margin: 0;
 }
 
+/* 作った人の紹介 */
+.author-card {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.author-card .card-title {
+  margin-bottom: 2px;
+}
+
+.author-link {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--surface-strong);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  color: var(--text);
+  text-decoration: none;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.author-link:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+
+.author-link-main {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 400;
+}
+
+.author-link-main::after {
+  content: " →";
+  color: var(--yellow);
+}
+
+.author-link-sub {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
 /* ---------- シェア・画像保存 ---------- */
 
 .result-actions {
@@ -1150,6 +1195,17 @@ body {
 
 .footer p {
   margin: 0 0 6px;
+}
+
+.footer-author {
+  font-size: 0.85rem;
+  font-weight: 900;
+  color: var(--text);
+}
+
+.footer-sep {
+  margin: 0 6px;
+  color: var(--muted);
 }
 
 .footer a {

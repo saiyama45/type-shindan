@@ -7,6 +7,7 @@ import { RadarChart } from "./RadarChart.tsx";
 import { Matches } from "./Matches.tsx";
 import { Reasons } from "./Reasons.tsx";
 import { ImageSaver } from "./ImageSaver.tsx";
+import { AuthorCard } from "./AuthorCard.tsx";
 import { burstCount, shareIntentUrl, shareText } from "../logic/share.ts";
 import { useCountUp, useDelay } from "./motion.ts";
 
@@ -144,6 +145,8 @@ export function Result({ questions, answers, speedLevel, playerName, shareUrl, s
           {shared ? "自分も診断してみる" : "もう一度診断"}
         </button>
       </div>
+
+      <AuthorCard />
 
       {imageOpen && <ImageSaver result={result} playerName={playerName} onClose={() => setImageOpen(false)} />}
     </section>
