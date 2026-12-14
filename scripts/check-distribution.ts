@@ -21,7 +21,7 @@ import {
   type Pokemon,
   type Question,
 } from "../src/logic/constants.ts";
-import { RANKS, diagnose, rawTotalDistribution, rankOf, totalFromPercentile } from "../src/logic/diagnose.ts";
+import { RANKS, diagnose, powerDistribution, rankOf, totalFromPercentile } from "../src/logic/diagnose.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const questions: Question[] = JSON.parse(readFileSync(path.join(ROOT, "src/data/questions.json"), "utf8"));
@@ -63,7 +63,7 @@ console.log("種族値加点の合計:", STAT_KEYS.map((k) => `${k}${statWeight.
 console.log(`\n=== ランク（いろいろな答え方の人の集団で正確に計算、回答スピードのボーナスは除く）===`);
 const rankExact = new Map<string, number>();
 let below = 0;
-for (const [t, p] of [...rawTotalDistribution(questions)].sort((a, b) => a[0] - b[0])) {
+for (const [t, p] of [...powerDistribution(questions)].sort((a, b) => a[0] - b[0])) {
   const total = Math.round(totalFromPercentile(below + p / 2));
   rankExact.set(rankOf(total).name, (rankExact.get(rankOf(total).name) ?? 0) + p);
   below += p;

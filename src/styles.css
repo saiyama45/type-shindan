@@ -1056,6 +1056,78 @@ body {
   font-size: 0.9rem;
 }
 
+/* 合計を支える強さ（質問は伏せて一言だけ） */
+.trait-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+}
+
+.trait-label {
+  color: var(--muted);
+  font-weight: 900;
+  font-size: 0.85rem;
+}
+
+.trait-chip.is-dormant {
+  background: var(--surface-strong);
+  color: var(--text);
+}
+
+/* 診断の根拠：開閉式 */
+.reasons-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.reasons-summary::-webkit-details-marker {
+  display: none;
+}
+
+.reasons-summary .card-title {
+  margin: 0;
+}
+
+.reasons-toggle::before {
+  content: "＋";
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--yellow);
+  color: var(--ink);
+  font-weight: 900;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.reasons-card[open] .reasons-toggle::before {
+  content: "－";
+}
+
+.reasons-card[open] .reasons-summary {
+  margin-bottom: 12px;
+}
+
+.trait-chip {
+  padding: 4px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--yellow);
+  box-shadow: 3px 3px 0 var(--ink);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+}
+
 .notice {
   color: var(--muted);
   margin: 0;

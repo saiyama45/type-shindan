@@ -24,10 +24,12 @@ import {
   normalizeTypeScores,
   preview,
   rankOf,
-  rawTotalDistribution,
-  rawTotalPercentile,
-  rawTotalRange,
+  powerDistribution,
+  powerPercentile,
+  powerRange,
+  powerScore,
   reasonsFor,
+  strengthTraits,
   statScale,
   totalFromPercentile,
   totalOf,
@@ -56,11 +58,18 @@ function* sampleAnswers(qs: readonly Question[], n: number): Generator<number[]>
 }
 
 const effect = (types: Effect["types"], stats: Effect["stats"]): Effect => ({ types, stats });
-const q = (id: string, agree: Effect, disagree: Effect, section = "A"): Question => ({ id, section, text: id, agree, disagree });
-/** テスト用の小さな質問セット（3問） */
+const q = (id: string, agree: Effect, disagree: Effect, section = "A", power = 0): Question => ({
+  id,
+  section,
+  text: id,
+  power,
+  agree,
+  disagree,
+});
+/** テスト用の小さな質問セット（3問）。m1 は「そう思う」ほど強い、m2 は「そう思わない」ほど強い、m3 は合計に影響しない */
 const mini: Question[] = [
-  q("m1", effect({ fire: 2 }, { A: 10 }), effect({ water: 2 }, { B: 6 })),
-  q("m2", effect({ fire: 2, flying: 1 }, { S: 8 }), effect({ grass: 1 }, { D: 12 }), "B"),
+  q("m1", effect({ fire: 2 }, { A: 10 }), effect({ water: 2 }, { B: 6 }), "A", 2),
+  q("m2", effect({ fire: 2, flying: 1 }, { S: 8 }), effect({ grass: 1 }, { D: 12 }), "B", -1),
   q("m3", effect({ dragon: 2 }, { A: 5, S: 5 }), effect({ water: 1 }, { H: 9 }), "B"),
 ];
 const SAMPLE = [2, 1, 0, -1, -2, 2, 1, 0, -1, -2, 2, 1, 0, -1, -2, 2, 1, 0, -1, -2, 2, 1, 0, -1, -2, 2, 1, 0, -1, -2];
@@ -145,29 +154,42 @@ group("種族値の計算", () => {
     }
   });
 
-  test("加点の合計が最小の回答は合計 300 付近、最大の回答は合計 720 付近", () => {
-    const pick = (better: (x: number, y: number) => boolean) =>
-      questions.map((x) => {
-        const sum = (v: number) => sumOf(effectOf(x, v).stats);
-        return VALUES.reduce((best, v) => (better(sum(v), sum(best)) ? v : best), VALUES[0] as number);
-      });
-    assert.ok(totalOf(calcStats(questions, pick((x, y) => x < y))) <= 302);
-    assert.ok(totalOf(calcStats(questions, pick((x, y) => x > y))) >= 718);
+  test("強さ側にすべて強く答えると合計 720 付近、反対側にすべて強く答えると 300 付近", () => {
+    const toward = (sign: number) => questions.map((x) => Math.sign(x.power) * 2 * sign);
+    assert.ok(totalOf(calcStats(questions, toward(1))) >= 718);
+    assert.ok(totalOf(calcStats(questions, toward(-1))) <= 302);
   });
 
-  test("加点が多い回答ほど合計種族値が高い（同じなら同じ）", () => {
+  test("全部同じ答えを連打しても伝説級にはならない", () => {
+    for (const v of VALUES) {
+      const t = totalOf(calcStats(questions, questions.map(() => v)));
+      assert.ok(t < 680, `全部 ${v}: ${t}`);
+    }
+  });
+
+  test("強さのスコア：回答 × power の合計。power 0 の質問は効かない", () => {
+    assert.equal(powerScore(mini, [2, 0, 0]), 4);
+    assert.equal(powerScore(mini, [0, -2, 0]), 2);
+    assert.equal(powerScore(mini, [-1, 1, 2]), -3);
+    assert.deepEqual(powerRange(mini), { min: -6, max: 6 });
+    // 本番の質問：強さ側は「そう思う」と「そう思わない」の両方にある（連打で有利にならない）
+    assert.ok(questions.some((x) => x.power > 0) && questions.some((x) => x.power < 0));
+    for (const x of questions) assert.ok(Number.isInteger(x.power) && Math.abs(x.power) <= 2, x.id);
+  });
+
+  test("強さのスコアが高いほど合計種族値が高い（同じなら同じ）", () => {
     const rows = [...allAnswers(mini)].map((a) => ({
-      raw: a.reduce((t, v, i) => t + sumOf(effectOf(mini[i], v).stats), 0),
+      raw: powerScore(mini, a),
       total: totalOf(calcStats(mini, a)),
     }));
     for (const x of rows) for (const y of rows) if (x.raw < y.raw) assert.ok(x.total <= y.total, `${x.raw}->${x.total} / ${y.raw}->${y.total}`);
   });
 
-  test("合計の分布：答え方の集団で全パターンを数え上げた結果と一致し、割合の合計は 1", () => {
-    const dist = rawTotalDistribution(mini);
+  test("強さのスコアの分布：答え方の集団で全パターンを数え上げた結果と一致し、割合の合計は 1", () => {
+    const dist = powerDistribution(mini);
     const brute = new Map<number, number>();
     for (const a of allAnswers(mini)) {
-      const t = 240 + a.reduce((sum, v, i) => sum + sumOf(effectOf(mini[i], v).stats), 0);
+      const t = powerScore(mini, a);
       // この回答パターンが出る確率 = 各答え方の割合 × その答え方で各回答を選ぶ確率の積
       const prob = CONFIG.answerStyles.reduce(
         (sum, st) => sum + st.share * a.reduce((pr, v) => pr * st.p[v as keyof typeof st.p], 1),
@@ -177,10 +199,10 @@ group("種族値の計算", () => {
     }
     assert.equal(dist.size, brute.size);
     for (const [t, p] of brute) assert.ok(Math.abs(dist.get(t)! - p) < 1e-12);
-    const { min, max } = rawTotalRange(mini);
+    const { min, max } = powerRange(mini);
     assert.equal(Math.min(...dist.keys()), min);
     assert.equal(Math.max(...dist.keys()), max);
-    assert.ok(Math.abs([...rawTotalDistribution(questions).values()].reduce((a, b) => a + b, 0) - 1) < 1e-9);
+    assert.ok(Math.abs([...powerDistribution(questions).values()].reduce((a, b) => a + b, 0) - 1) < 1e-9);
   });
 
   test("答え方の集団の割合と、各答え方の確率はそれぞれ合計 1", () => {
@@ -195,7 +217,7 @@ group("種族値の計算", () => {
     const share = (from: number, to: number) => {
       let below = 0;
       let sum = 0;
-      for (const [t, p] of [...rawTotalDistribution(questions)].sort((x, y) => x[0] - y[0])) {
+      for (const [t, p] of [...powerDistribution(questions)].sort((x, y) => x[0] - y[0])) {
         const total = Math.round(totalFromPercentile(below + p / 2));
         if (total >= from && total < to) sum += p;
         below += p;
@@ -212,8 +234,8 @@ group("種族値の計算", () => {
     assert.equal(totalFromPercentile(0), 300);
     assert.equal(totalFromPercentile(1), 720);
     for (const [p, t] of CONFIG.totalCurve) assert.equal(totalFromPercentile(p), t);
-    assert.equal(rawTotalPercentile(mini, 0), 0);
-    assert.equal(rawTotalPercentile(mini, 10_000), 1);
+    assert.equal(powerPercentile(mini, -10_000), 0);
+    assert.equal(powerPercentile(mini, 10_000), 1);
   });
 
   test("項目ごとの補正：加点の機会が少ない項目ほど倍率が大きい", () => {
@@ -305,6 +327,19 @@ group("途中予告・根拠", () => {
     const t = reasonsFor(mini, [2, 1, -2], { type: "fire" }, 1);
     assert.deepEqual(t.map((x) => [x.question.id, x.points]), [["m1", 4]]);
     assert.deepEqual(reasonsFor(mini, [0, 0, 0], { stat: "A" }), []);
+    // 合計の決め手：強さ側に答えたものだけ（m1 にそう思う、m2 にそう思わない）
+    const p = reasonsFor(mini, [1, -2, 2], { power: true });
+    assert.deepEqual(p.map((x) => [x.question.id, x.points]), [["m1", 2], ["m2", 2]]); // 同点は質問の順
+    assert.deepEqual(reasonsFor(mini, [-2, 2, 2], { power: true }), []);
+  });
+
+  test("強さの一言：強さ側に答えた質問の trait を効いた順に、重複なしで", () => {
+    const withTraits = mini.map((x, i) => ({ ...x, trait: ["逆境への強さ", "頭脳", undefined][i] }));
+    assert.deepEqual(strengthTraits(withTraits, [1, -2, 2]), ["逆境への強さ", "頭脳"]);
+    assert.deepEqual(strengthTraits(withTraits, [2, -1, 2], 1), ["逆境への強さ"]);
+    assert.deepEqual(strengthTraits(withTraits, [-2, 2, 2]), []);
+    // 本番の質問：強さ側の質問には必ず一言があり、強さ側でない質問にはない
+    for (const x of questions) assert.equal(x.power !== 0, !!x.trait, x.id);
   });
 });
 

@@ -33,9 +33,8 @@ export const CONFIG = {
   totalMin: 300,
   totalMax: 720,
   /**
-   * 合計の基準にする「いろいろな人の答え方」。各質問の加点は そう思う側・思わない側でほぼ同じなので、
-   * 合計は実質「どれだけ強く答えたか」で決まる。5択を均等に選ぶ人だけを基準にすると、
-   * 少しはっきり答えるだけで上位に入ってしまうため、答え方の違う人が混ざった集団を基準にする。
+   * 合計の基準にする「いろいろな人の答え方」。強く答える人ほど強さのスコアが上下に大きく振れるので、
+   * 答え方の違う人が混ざった集団の中で下から何割かを見て、ランクの割合をそろえる。
    * share：集団の中の割合 / p：その人が各回答（+2, +1, 0, -1, -2）を選ぶ確率
    */
   answerStyles: [
@@ -121,30 +120,34 @@ export function rawStats(questions: readonly Question[], answers: Answers): Stat
   return s;
 }
 
-/** この質問セットで取りうる「スケーリング前の合計」の最小・最大 */
-export function rawTotalRange(questions: readonly Question[]): { min: number; max: number } {
-  let min = CONFIG.baseStat * STAT_KEYS.length;
-  let max = min;
-  for (const q of questions) {
-    const sums = ANSWER_VALUES.map((v) => sumStats(effectOf(q, v).stats));
-    min += Math.min(...sums);
-    max += Math.max(...sums);
-  }
-  return { min, max };
+// ---------- 合計の強さ（質問の power） ----------
+
+/**
+ * 強さのスコア：各回答（+2〜-2）× 質問の power を足したもの。
+ * 「強さ側」に強く答えるほど上がり、反対側に強く答えるほど下がる。どちらでもないは 0。
+ */
+export function powerScore(questions: readonly Question[], answers: Answers): number {
+  return answers.reduce((t, a, i) => t + a * questions[i].power, 0);
+}
+
+/** この質問セットで取りうる強さのスコアの最小・最大 */
+export function powerRange(questions: readonly Question[]): { min: number; max: number } {
+  const max = questions.reduce((t, q) => t + Math.abs(q.power) * 2, 0);
+  return { min: -max, max };
 }
 
 const distributionCache = new WeakMap<readonly Question[], Map<number, number>>();
 
 /**
- * 「スケーリング前の合計」の分布。CONFIG.answerStyles の集団で、答え方ごとに分布を出して割合で混ぜる。
- * 戻り値は 合計 → 割合（全部足すと 1）。
+ * 強さのスコアの分布。CONFIG.answerStyles の集団で、答え方ごとに分布を出して割合で混ぜる。
+ * 戻り値は スコア → 割合（全部足すと 1）。
  */
-export function rawTotalDistribution(questions: readonly Question[]): Map<number, number> {
+export function powerDistribution(questions: readonly Question[]): Map<number, number> {
   const cached = distributionCache.get(questions);
   if (cached) return cached;
   const mixed = new Map<number, number>();
   for (const style of CONFIG.answerStyles) {
-    for (const [t, p] of rawTotalDistributionFor(questions, style.p)) {
+    for (const [t, p] of powerDistributionFor(questions, style.p)) {
       mixed.set(t, (mixed.get(t) ?? 0) + p * style.share);
     }
   }
@@ -153,20 +156,20 @@ export function rawTotalDistribution(questions: readonly Question[]): Map<number
 }
 
 /**
- * 各回答を p の確率で選ぶ人の「スケーリング前の合計」の分布。
- * 加点は整数なので、質問ごとに畳み込めば 5^30 通りを数え上げなくても正確に出せる。
- * 戻り値は 合計 → 割合（全部足すと 1）。
+ * 各回答を p の確率で選ぶ人の、強さのスコアの分布。
+ * スコアは整数なので、質問ごとに畳み込めば 5^30 通りを数え上げなくても正確に出せる。
  */
-export function rawTotalDistributionFor(
+export function powerDistributionFor(
   questions: readonly Question[],
   p: Readonly<Record<AnswerValue, number>>,
 ): Map<number, number> {
-  let dist = new Map<number, number>([[CONFIG.baseStat * STAT_KEYS.length, 1]]);
+  let dist = new Map<number, number>([[0, 1]]);
   for (const q of questions) {
+    if (q.power === 0) continue;
     const next = new Map<number, number>();
     for (const [total, prob] of dist) {
       for (const v of ANSWER_VALUES) {
-        const t = total + sumStats(effectOf(q, v).stats);
+        const t = total + v * q.power;
         next.set(t, (next.get(t) ?? 0) + prob * p[v as AnswerValue]);
       }
     }
@@ -175,13 +178,13 @@ export function rawTotalDistributionFor(
   return dist;
 }
 
-/** いろいろな人の中で、この合計が下から何割の位置か（0〜1）。同点は真ん中を取る */
-export function rawTotalPercentile(questions: readonly Question[], rawTotal: number): number {
+/** いろいろな人の中で、この強さのスコアが下から何割の位置か（0〜1）。同点は真ん中を取る */
+export function powerPercentile(questions: readonly Question[], score: number): number {
   let below = 0;
   let equal = 0;
-  for (const [t, p] of rawTotalDistribution(questions)) {
-    if (t < rawTotal) below += p;
-    else if (t === rawTotal) equal += p;
+  for (const [t, p] of powerDistribution(questions)) {
+    if (t < score) below += p;
+    else if (t === score) equal += p;
   }
   // 割合の足し算で 1.0000000000000004 のような誤差が出るので 0〜1 に収める
   return Math.min(1, Math.max(0, below + equal / 2));
@@ -272,16 +275,16 @@ export function statScale(questions: readonly Question[]): Stats {
 /**
  * 回答から種族値を計算する（回答スピードのボーナスは含まない）。
  *
- * - 合計：回答の加点の合計が「全回答パターンの中で下から何割か」を求め、
+ * - 合計：強さのスコア（powerScore）が「いろいろな人の中で下から何割か」を求め、
  *   CONFIG.totalCurve でランクの出やすさを決めたうえで 300〜720 に対応させる。
- *   加点が多い回答ほど合計も高くなる（順番は変わらない）。質問を入れ替えてもランクの割合が崩れない。
+ *   スコアが高いほど合計も高くなる（順番は変わらない）。質問を入れ替えてもランクの割合が崩れない。
  * - 配分の形：(基礎値 + 加点×項目ごとの補正) を CONFIG.spike 乗して比で配る。1 より大きいほど得意な項目が尖る。
  * - 各項目は 5〜200。200 で止まった分は他の項目に回し、合計は保つ。
  */
 export function calcStats(questions: readonly Question[], answers: Answers): Stats {
   validateAnswers(questions, answers);
   const raw = rawStats(questions, answers);
-  const targetTotal = totalFromPercentile(rawTotalPercentile(questions, sumStats(raw)));
+  const targetTotal = totalFromPercentile(powerPercentile(questions, powerScore(questions, answers)));
 
   const scale = statScale(questions);
   const weights = zeroStats();
@@ -375,22 +378,35 @@ export function preview(questions: readonly Question[], answeredSoFar: Answers):
 
 export type Reason = { question: Question; value: number; points: number };
 
-/** 回答のうち、指定した項目（またはタイプ）に効いたものを効いた順に */
+/** 回答のうち、指定した項目・タイプ・合計の強さ（power）を押し上げたものを効いた順に */
 export function reasonsFor(
   questions: readonly Question[],
   answers: Answers,
-  target: { stat: StatKey } | { type: TypeName },
+  target: { stat: StatKey } | { type: TypeName } | { power: true },
   limit = 3,
 ): Reason[] {
   return answers
     .map((value, i) => {
-      const e = effectOf(questions[i], value);
-      const points = "stat" in target ? (e.stats[target.stat] ?? 0) : (e.types[target.type] ?? 0);
-      return { question: questions[i], value, points };
+      const q = questions[i];
+      const e = effectOf(q, value);
+      const points =
+        "power" in target ? value * q.power : "stat" in target ? (e.stats[target.stat] ?? 0) : (e.types[target.type] ?? 0);
+      return { question: q, value, points };
     })
     .filter((r) => r.points > 0)
     .sort((a, b) => b.points - a.points || questions.indexOf(a.question) - questions.indexOf(b.question))
     .slice(0, limit);
+}
+
+/**
+ * 合計を支える強さを一言で（例：["逆境への強さ", "頭脳"]）。強さ側に強く答えた質問の trait を効いた順に。
+ * 質問と回答そのものは見せない（合計を狙って答えを変えにくくするため）。
+ */
+export function strengthTraits(questions: readonly Question[], answers: Answers, limit = 2): string[] {
+  const traits = reasonsFor(questions, answers, { power: true }, questions.length)
+    .map((r) => r.question.trait)
+    .filter((t): t is string => !!t);
+  return [...new Set(traits)].slice(0, limit);
 }
 
 // ---------- ランク・解説文 ----------

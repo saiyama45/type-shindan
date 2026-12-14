@@ -8,17 +8,18 @@
  *       5進数の31桁として1つの数にし、62進数（0-9a-zA-Z）の13文字にしたもの
  *  - n：名前（任意）。結果には影響せず、表示だけに使う
  *
- * 公開直後の長い形 ?v=<バージョン>&a=<回答30桁>&s=<段階> も読める（v=1 は計算が変わったので outdated）。
+ * 公開直後の長い形 ?v=<バージョン>&a=<回答30桁>&s=<段階> も読める（今のバージョンでなければ outdated）。
  *
  * バージョンの履歴
  *  1：公開時
  *  2：合計種族値の基準を見直し（全体に低め・伝説級は珍しく）。同じ回答でも合計が変わる
+ *  3：合計種族値を「強さ側」（質問の power）で決めるように変更
  */
 import { ANSWER_OPTIONS, RADAR_FRAME_MAX, STAT_KEYS, TYPE_INFO, type Question } from "./constants.ts";
 import type { DiagnosisResult } from "./diagnose.ts";
 import { SPEED_LEVELS } from "./speed.ts";
 
-export const QUESTION_SET_VERSION = 2;
+export const QUESTION_SET_VERSION = 3;
 
 export const HASHTAG = "タイプ種族値診断";
 

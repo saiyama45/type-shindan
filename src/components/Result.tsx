@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Pokemon, Question } from "../logic/constants.ts";
-import { diagnose } from "../logic/diagnose.ts";
+import { diagnose, strengthTraits } from "../logic/diagnose.ts";
 import { loadPokemon } from "../data/loadPokemon.ts";
 import { TypeBadge } from "./TypeBadge.tsx";
 import { RadarChart } from "./RadarChart.tsx";
@@ -53,6 +53,7 @@ export function Result({ questions, answers, speedLevel, playerName, shareUrl, s
   const revealed = useDelay(1600, !shared);
   const total = useCountUp(revealed ? result.total : 0, 1400, 700);
   const bursts = burstCount(result);
+  const traits = strengthTraits(questions, answers);
   const high = result.rank.min >= 600;
 
   if (!revealed) return <Analyzing />;
@@ -94,6 +95,19 @@ export function Result({ questions, answers, speedLevel, playerName, shareUrl, s
             限界突破 ×{bursts}
           </span>
         )}
+        {/* 合計の決め手は、どの質問かは伏せて「強さの源」の一言だけ見せる（合計を狙って答えを変えにくくするため） */}
+        <p className="trait-row reveal-up" style={{ animationDelay: "2.6s" }}>
+          <span className="trait-label">強さの源</span>
+          {traits.length > 0 ? (
+            traits.map((t) => (
+              <span className="trait-chip" key={t}>
+                {t}
+              </span>
+            ))
+          ) : (
+            <span className="trait-chip is-dormant">まだ眠っている伸びしろ</span>
+          )}
+        </p>
       </div>
 
       <div className="card reveal-up" style={{ animationDelay: "0.9s" }}>
@@ -104,10 +118,14 @@ export function Result({ questions, answers, speedLevel, playerName, shareUrl, s
         />
       </div>
 
-      <div className="card reveal-up" style={{ animationDelay: "1.1s" }}>
-        <h3 className="card-title">診断の根拠</h3>
+      {/* どの回答が効いたかは、気になる人だけが開いて見る */}
+      <details className="card reasons-card reveal-up" style={{ animationDelay: "1.1s" }}>
+        <summary className="reasons-summary">
+          <span className="card-title">なぜこの結果？</span>
+          <span className="reasons-toggle" aria-hidden="true" />
+        </summary>
         <Reasons questions={questions} answers={answers} result={result} />
-      </div>
+      </details>
 
       <div className="card reveal-up" style={{ animationDelay: "1.3s" }}>
         <h3 className="card-title">種族値が近いポケモン</h3>
