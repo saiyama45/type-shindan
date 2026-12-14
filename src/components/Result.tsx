@@ -14,7 +14,6 @@ type Props = {
   questions: readonly Question[];
   answers: number[];
   speedLevel: number;
-  medianMs: number | null;
   /** この結果を開くための URL（シェア用） */
   shareUrl: string;
   /** シェアされたリンクから開いた（自分の結果ではない） */
@@ -22,7 +21,7 @@ type Props = {
   onRetry: () => void;
 };
 
-export function Result({ questions, answers, speedLevel, medianMs, shareUrl, shared, onRetry }: Props) {
+export function Result({ questions, answers, speedLevel, shareUrl, shared, onRetry }: Props) {
   const [imageOpen, setImageOpen] = useState(false);
   const [pokemon, setPokemon] = useState<Pokemon[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -100,7 +99,7 @@ export function Result({ questions, answers, speedLevel, medianMs, shareUrl, sha
 
       <div className="card reveal-up" style={{ animationDelay: "1.1s" }}>
         <h3 className="card-title">診断の根拠</h3>
-        <Reasons questions={questions} answers={answers} result={result} medianMs={medianMs} />
+        <Reasons questions={questions} answers={answers} result={result} />
       </div>
 
       <div className="card reveal-up" style={{ animationDelay: "1.3s" }}>

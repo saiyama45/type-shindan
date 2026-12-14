@@ -1,4 +1,5 @@
-import { TYPE_INFO, TYPE_ORDER } from "../logic/constants.ts";
+import { TYPE_ORDER } from "../logic/constants.ts";
+import { TypeBadge } from "./TypeBadge.tsx";
 import { SECONDS_PER_QUESTION, SITE_NAME } from "../site.ts";
 
 type Props = {
@@ -8,34 +9,19 @@ type Props = {
   onStart: () => void;
 };
 
-/** 背景にふわふわ浮かぶタイプ色の光（位置は固定。毎回同じ見た目にする） */
-const ORBS = TYPE_ORDER.filter((_, i) => i % 2 === 0).map((t, i) => ({
-  color: TYPE_INFO[t].color,
-  left: `${(i * 37) % 100}%`,
-  top: `${(i * 53 + 7) % 90}%`,
-  delay: `${(i * 0.7) % 4}s`,
-  size: 8 + ((i * 5) % 12),
-}));
+/** 流れる帯に並べるタイプ（2周ぶん並べて継ぎ目なくループさせる） */
+const TICKER = [...TYPE_ORDER, ...TYPE_ORDER];
 
 export function Top({ questionCount, notice, onStart }: Props) {
   const minutes = Math.max(1, Math.round((questionCount * SECONDS_PER_QUESTION) / 60));
   return (
     <section className="top">
-      <div className="top-orbs" aria-hidden="true">
-        {ORBS.map((o, i) => (
-          <span
-            key={i}
-            className="top-orb"
-            style={{
-              ["--c" as string]: o.color,
-              left: o.left,
-              top: o.top,
-              width: o.size,
-              height: o.size,
-              animationDelay: o.delay,
-            }}
-          />
-        ))}
+      <div className="type-ticker" aria-hidden="true">
+        <div className="type-ticker-track">
+          {TICKER.map((t, i) => (
+            <TypeBadge key={i} type={t} />
+          ))}
+        </div>
       </div>
 
       {notice && (

@@ -15,7 +15,7 @@ const questions = questionsJson as Question[];
 type Screen =
   | { name: "top"; notice?: string | null }
   | { name: "quiz" }
-  | { name: "result"; answers: number[]; speedLevel: number; medianMs: number | null; shared: boolean };
+  | { name: "result"; answers: number[]; speedLevel: number; shared: boolean };
 
 const NOTICES = {
   outdated: "このリンクは質問が新しくなる前の結果のため表示できません。ぜひ最新版で診断してみてください！",
@@ -48,7 +48,6 @@ function initialScreen(): Screen {
       return {
         name: "result",
         ...decoded.result,
-        medianMs: null,
         shared: ownResult() !== encodeResult(decoded.result),
       };
     case "none":
@@ -95,8 +94,8 @@ export function App() {
             questions={questions}
             onCancel={() => go({ name: "top" })}
             onFinish={({ answers, timesMs }) => {
-              const { level, medianMs } = speedFromTimes(timesMs);
-              go({ name: "result", answers, speedLevel: level.id, medianMs, shared: false });
+              const { level } = speedFromTimes(timesMs);
+              go({ name: "result", answers, speedLevel: level.id, shared: false });
             }}
           />
         )}
@@ -114,7 +113,6 @@ export function App() {
               questions={questions}
               answers={screen.answers}
               speedLevel={screen.speedLevel}
-              medianMs={screen.medianMs}
               shareUrl={`${window.location.origin}${window.location.pathname}?${encodeResult(screen)}`}
               shared={screen.shared}
               onRetry={startQuiz}
