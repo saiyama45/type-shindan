@@ -15,7 +15,7 @@ export const IMAGE_HEIGHT = 675;
 const BODY_FONT = '"Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, sans-serif';
 const DISPLAY_FONT = `"Dela Gothic One", ${BODY_FONT}`;
 
-const C = {
+export const C = {
   bg: "#111118",
   surface: "#1c1c28",
   ink: "#000000",
@@ -36,9 +36,9 @@ const RIGHT_X = 660;
 const RIGHT_W = 500;
 
 /** 本文フォント */
-const body = (size: number, weight = 700) => `${weight} ${size}px ${BODY_FONT}`;
+export const body = (size: number, weight = 700) => `${weight} ${size}px ${BODY_FONT}`;
 /** 見出し・数字の極太フォント（1ウェイトのみ） */
-const display = (size: number) => `400 ${size}px ${DISPLAY_FONT}`;
+export const display = (size: number) => `400 ${size}px ${DISPLAY_FONT}`;
 
 const ratioOf = (v: number) => Math.min(v / RADAR_FRAME_MAX, MAX_OVERFLOW);
 const angleOf = (i: number) => -Math.PI / 2 + (i * 2 * Math.PI) / AXES.length;
@@ -69,7 +69,7 @@ function loadImage(src: string, timeoutMs = 5000): Promise<HTMLImageElement | nu
  * 画像に使う文字のフォントを先に読み込む。
  * 日本語フォントは文字の範囲ごとに分けて配信されるので、実際に描く文字を渡して必要な分だけ読む。
  */
-async function loadFonts(texts: string[]) {
+export async function loadFonts(texts: string[]) {
   const all = texts.join("") + "0123456789%";
   try {
     await Promise.all([
@@ -99,7 +99,7 @@ function fitFont(
 }
 
 /** 黒フチ（と、ずらした影）付きの文字。看板・ゲーム風 */
-function outlinedText(
+export function outlinedText(
   ctx: CanvasRenderingContext2D,
   text: string,
   x: number,
@@ -124,7 +124,7 @@ function outlinedText(
 }
 
 /** 黒フチ＋右下にずらした黒い影の箱 */
-function block(
+export function block(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,

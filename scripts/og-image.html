@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <title>OGP画像の作成（開発用）</title>
+    <style>
+      body { margin: 0; background: #333; }
+      img { display: block; width: 100%; }
+      button { margin: 8px; padding: 8px 16px; font-size: 16px; }
+    </style>
+  </head>
+  <body>
+    <!--
+      開発サーバーで /scripts/og-image.html を開くと OGP 画像を描いて表示する。
+      「public/og.png に保存」を押すと、開発サーバー経由で public/og.png に書き込む（vite.config.ts）。
+    -->
+    <button id="save" type="button">public/og.png に保存</button>
+    <img id="out" alt="OGP画像" />
+    <script type="module">
+      import "@fontsource/dela-gothic-one/400.css";
+      import "@fontsource/zen-kaku-gothic-new/700.css";
+      import "@fontsource/zen-kaku-gothic-new/900.css";
+      import { renderOgImage } from "/src/image/ogImage.ts";
+
+      const blob = await renderOgImage();
+      window.ogBlob = blob;
+      document.getElementById("out").src = URL.createObjectURL(blob);
+      document.getElementById("save").onclick = async () => {
+        const res = await fetch("/__save-og", { method: "POST", body: blob });
+        alert(await res.text());
+      };
+    </script>
+  </body>
+</html>
